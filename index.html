@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RDDGamE</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #0b0c10;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff;
+        }
+
+        #game-container {
+            position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; display: none;
+        }
+        .screen-view {
+            position: relative; width: 100%; height: 50%; overflow: hidden; border-bottom: 3px solid #4E9F3D;
+        }
+        .screen-view canvas { display: block; width: 100%; height: 100%; }
+
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(11, 12, 16, 0.95); display: flex;
+            flex-direction: column; align-items: center; justify-content: center; z-index: 10;
+        }
+
+        h1 { font-size: 2.3rem; margin: 0 0 10px 0; color: #4E9F3D; text-shadow: 0 0 15px rgba(78, 159, 61, 0.6); text-align: center; }
+        .sub-title { color: #aaa; margin-bottom: 20px; font-size: 1rem; text-align: center; }
+        .btn-container { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+        .input-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 8px; width: 280px; }
+        .input-group input {
+            padding: 12px 18px; border-radius: 20px; border: 2px solid #4E9F3D;
+            background: rgba(0,0,0,0.5); color: #fff; font-size: 1rem; outline: none; text-align: center;
+        }
+
+        .btn {
+            background: #4E9F3D; color: white; border: none; padding: 12px 24px;
+            border-radius: 30px; font-size: 1rem; font-weight: bold; cursor: pointer;
+            transition: all 0.2s ease; box-shadow: 0 5px 15px rgba(78, 159, 61, 0.4);
+        }
+        .btn:hover { transform: translateY(-3px) scale(1.03); background: #1E5128; }
+        .btn-sec { background: #1f4068; box-shadow: 0 5px 15px rgba(31, 64, 104, 0.4); }
+        .btn-danger { background: #e74c3c; box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4); }
+        .btn-ready { background: #f39c12; box-shadow: 0 5px 15px rgba(243, 156, 18, 0.4); }
+
+        .shop-grid { 
+            display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; 
+            max-width: 900px; max-height: 45vh; overflow-y: auto; justify-content: center; padding: 10px;
+        }
+        .shop-card {
+            background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px; padding: 12px; text-align: center; width: 135px; transition: 0.3s;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .shop-card.selected-p1 { border-color: #3498db; background: rgba(52, 152, 219, 0.2); }
+        
+        .char-img {
+            width: 60px; height: 60px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #fff; margin-bottom: 8px; background: #222;
+        }
+
+        .hud {
+            position: absolute; top: 15px; left: 15px; right: 15px;
+            font-size: 0.95rem; font-weight: bold; z-index: 5;
+            display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+        }
+        .hud-stats { display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,0.8); padding: 10px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); pointer-events: auto; }
+        .ability-row { font-size: 0.8rem; color: #f39c12; display: flex; gap: 8px; flex-wrap: wrap; }
+        
+        .pause-btn-hud {
+            pointer-events: auto; background: rgba(0,0,0,0.6); border: 2px solid #fff;
+            color: #fff; padding: 8px 18px; border-radius: 20px; cursor: pointer; font-weight: bold;
+        }
+        .pause-btn-hud:hover { background: #fff; color: #000; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="hud" class="hud hidden">
+        <div class="hud-stats">
+            <div style="display:flex; gap:12px;">
+                <div>💰 Coin: <span id="coin-txt">0</span></div>
+                <div>🌀 Səviyyə: <span id="level-txt">1</span></div>
+                <div id="p1-hud">P1: <span id="p1-lives">❤️3</span></div>
+                <div id="p2-hud" class="hidden">P2: <span id="p2-lives">❤️3</span></div>
+            </div>
+            <div class="ability-row">
+                <span id="p1-abs">P1 Özəlliklər [1-5 Düymələri]</span>
+                <span id="p2-abs" class="hidden">| P2 Özəlliklər [6-0 Düymələri]</span>
+            </div>
+        </div>
+        <div>
+            <button class="pause-btn-hud" onclick="pauseGame()">⏸ PAUZA</button>
+        </div>
+    </div>
+
+    <div id="main-menu" class="overlay">
+        <h1>RDDGamE 🐸⚽</h1>
+        <div class="sub-title">Hər Oyunçuya Ayrı 5 Özəllik & Yenilənən Canlar</div>
+        
+        <div class="input-group">
+            <input type="text" id="p1-name-input" placeholder="Oyunçu 1 Ləqəbi" value="Oyunçu 1">
+            <input type="text" id="p2-name-input" class="hidden" placeholder="Oyunçu 2 Ləqəbi" value="Oyunçu 2">
+        </div>
+
+        <div class="btn-container">
+            <button class="btn" onclick="startPreGame(1)">👤 1 Nəfərlik Oyna</button>
+            <button class="btn btn-sec" onclick="startPreGame(2)">👥 2 Nəfərlik Oyna</button>
+            <button class="btn btn-sec" onclick="openShopMenu()">🛒 Mağaza</button>
+        </div>
+    </div>
+
+    <div id="shop-screen" class="overlay hidden">
+        <h1>🛒 MAĞAZA</h1>
+        <div class="sub-title">Balans: <span id="shop-coins">0</span> Coin | Seçim: <span id="active-chooser-txt" style="color:#3498db; font-weight:bold;">Oyunçu 1</span></div>
+        
+        <div class="btn-container" style="margin-bottom: 15px;">
+            <button class="btn" id="shop-tab-p1" onclick="switchShopTarget('p1')">Oyunçu 1 Üçün Seç</button>
+            <button class="btn btn-sec" id="shop-tab-p2" onclick="switchShopTarget('p2')">Oyunçu 2 Üçün Seç</button>
+        </div>
+
+        <div class="shop-grid" id="shop-grid-container"></div>
+
+        <div class="btn-container">
+            <button class="btn btn-danger" onclick="closeShopMenu()">🏠 Ana Menyuyaya Qayıt</button>
+        </div>
+    </div>
+
+    <div id="char-select-screen" class="overlay hidden">
+        <h1 id="select-title">Oyunçu Xarakter Seçimi</h1>
+        <div class="sub-title" id="select-subtitle">Hər oyunçu öz xarakterini seçib hazır düyməsinə basmalıdır</div>
+        
+        <div class="shop-grid" id="char-select-grid"></div>
+
+        <div class="btn-container">
+            <button class="btn btn-ready" id="ready-btn" onclick="toggleReady()">✅ HAZIRAM</button>
+            <button class="btn btn-danger" onclick="quitToMainMenu()">🏠 Geri</button>
+        </div>
+    </div>
+
+    <div id="pause-screen" class="overlay hidden">
+        <h1>⏸ OYUN DAYANDIRILDI</h1>
+        <div class="btn-container">
+            <button class="btn" onclick="resumeGame()">▶ Davam Et</button>
+            <button class="btn btn-danger" onclick="quitToMainMenu()">🏠 Ana Menyuyaya Qayıt</button>
+        </div>
+    </div>
+
+    <div id="end-screen" class="overlay hidden">
+        <h1 id="end-title">OYUN BİTDİ</h1>
+        <div class="sub-title" id="end-desc"></div>
+        <div class="btn-container">
+            <button class="btn" onclick="restartGame()">🔄 Yenidən Oyna</button>
+            <button class="btn btn-sec" onclick="quitToMainMenu()">🏠 Ana Menyuyaya Qayıt</button>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <div class="screen-view" id="view-p1">
+            <canvas id="canvasP1"></canvas>
+        </div>
+        <div class="screen-view hidden" id="view-p2">
+            <canvas id="canvasP2"></canvas>
+        </div>
+    </div>
+
+<script>
+const canvasP1 = document.getElementById('canvasP1');
+const ctxP1 = canvasP1.getContext('2d');
+const canvasP2 = document.getElementById('canvasP2');
+const ctxP2 = canvasP2.getContext('2d');
+
+function resizeCanvases() {
+    canvasP1.width = window.innerWidth;
+    canvasP1.height = window.innerHeight * 0.5;
+    canvasP2.width = window.innerWidth;
+    canvasP2.height = window.innerHeight * 0.5;
+}
+window.addEventListener('resize', resizeCanvases);
+resizeCanvases();
+
+let coins = parseInt(localStorage.getItem('rdd_coins')) || 0;
+let currentP1 = localStorage.getItem('rdd_p1') || 'frog';
+let currentP2 = localStorage.getItem('rdd_p2') || 'yamal';
+let shopTarget = 'p1';
+let selectingPlayer = 1;
+let p1Ready = false, p2Ready = false;
+
+let unlockedP1 = JSON.parse(localStorage.getItem('rdd_unlocked_p1')) || ['frog', 'fox'];
+let unlockedP2 = JSON.parse(localStorage.getItem('rdd_unlocked_p2')) || ['frog', 'fox'];
+
+const shopItems = [
+    { id: 'frog', name: 'Qurbağa', price: 0, img: 'https://images.unsplash.com/photo-1550950158-d0d960dff51b?w=300&auto=format&fit=crop&q=80' },
+    { id: 'fox', name: 'Tülkü', price: 0, img: 'https://images.unsplash.com/photo-1474511320723-9a56873867b5?w=300&auto=format&fit=crop&q=80' },
+    { id: 'ronaldo', name: 'C. Ronaldo', price: 350, img: 'https://i.etsystatic.com/38163649/r/il/6ff0ab/4845866971/il_1140xN.4845866971_qoct.jpg' },
+    { id: 'messi', name: 'L. Messi', price: 400, img: 'https://tse1.mm.bing.net/th/id/OIP.sVLopggv1J_EcllZu_p11AHaEK?r=0&rs=1&pid=ImgDetMain&o=7&rm=3' },
+    { id: 'mbappe', name: 'K. Mbappé', price: 450, img: 'https://th.bing.com/th/id/OIP.N3RhkS-r5HyQZOSL6JsKHgHaEK?w=296&h=180&c=7&r=0&o=7&pid=1.7&rm=3' },
+    { id: 'yamal', name: 'Lamine Yamal', price: 500, img: 'https://tse2.mm.bing.net/th/id/OIP.5wGbqMQWqrcHSSU5jKcBcQAAAA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3' },
+    { id: 'nariman', name: 'N. Axundzadə', price: 600, img: 'https://sportline.az/photo/0x0_2/upload/2026/02/11/1770810416_1758175.jpg' }
+];
+
+const loadedImages = {};
+shopItems.forEach(item => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = item.img;
+    loadedImages[item.id] = img;
+});
+
+let gameRunning = false, isPaused = false;
+let currentLevel = 1, gameMode = 1, animFrame = 0;
+
+const levelThemes = [
+    { sky: ['#0f2027', '#203a43', '#2c5364'], ground: '#4E9F3D' },
+    { sky: ['#4c1c24', '#662d3a', '#914352'], ground: '#d35400' },
+    { sky: ['#14002b', '#2d005f', '#490099'], ground: '#8e44ad' },
+    { sky: ['#000000', '#0f0c29', '#24243e'], ground: '#2c3e50' }
+];
+
+let stars = Array.from({length: 40}, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    size: Math.random() * 2 + 1
+}));
+
+let players = [];
+const gravity = 0.55, friction = 0.86;
+const keys = {};
+
+// HƏR OYUNÇU ÜÇÜN HƏR SƏVİYYƏDƏ TAMAMİLƏ FƏRQLİ 5 ÖZƏLLİK DƏSTİ
+const p1LevelAbilities = [
+    // P1 - Səviyyə 1
+    [
+        { name: "P1-Super Tullanış", type: "jump" },
+        { name: "P1-Sürət", type: "speed" },
+        { name: "P1-Qalxan", type: "shield" },
+        { name: "P1-Maqnit", type: "magnet" },
+        { name: "P1-Can Artır", type: "heal" }
+    ],
+    // P1 - Səviyyə 2
+    [
+        { name: "P1-Alov Atəşi", type: "jump" },
+        { name: "P1-İldırım", type: "speed" },
+        { name: "P1-Polad Zireh", type: "shield" },
+        { name: "P1-Coin Çəkici", type: "magnet" },
+        { name: "P1-Həyat Qaynana", type: "heal" }
+    ],
+    // P1 - Səviyyə 3
+    [
+        { name: "P1-Kosmik Sıçrayış", type: "jump" },
+        { name: "P1-Turbo Reaktiv", type: "speed" },
+        { name: "P1-Enerji Sahəsi", type: "shield" },
+        { name: "P1-Hiper Maqnit", type: "magnet" },
+        { name: "P1-Super Şfa", type: "heal" }
+    ],
+    // P1 - Səviyyə 4
+    [
+        { name: "P1-Tanrı Gücü", type: "jump" },
+        { name: "P1-Işıq Sürəti", type: "speed" },
+        { name: "P1-Ölməz Qalxan", type: "shield" },
+        { name: "P1-Böyük Maqnit", type: "magnet" },
+        { name: "P1-Möcüzə Can", type: "heal" }
+    ]
+];
+
+const p2LevelAbilities = [
+    // P2 - Səviyyə 1
+    [
+        { name: "P2-Ninja Tullanışı", type: "jump" },
+        { name: "P2-Çevik Qaçış", type: "speed" },
+        { name: "P2-Buz Qalxan", type: "shield" },
+        { name: "P2-Qızıl Ovçusu", type: "magnet" },
+        { name: "P2-Sağlamlıq", type: "heal" }
+    ],
+    // P2 - Səviyyə 2
+    [
+        { name: "P2-Zəlzələ", type: "jump" },
+        { name: "P2-Fırtına", type: "speed" },
+        { name: "P2-Sehrli Zireh", type: "shield" },
+        { name: "P2-Metal Qoparan", type: "magnet" },
+        { name: "P2-Əbədi Can", type: "heal" }
+    ],
+    // P2 - Səviyyə 3
+    [
+        { name: "P2-Meteor Tullanış", type: "jump" },
+        { name: "P2-Kvant Sürəti", type: "speed" },
+        { name: "P2-Plazma Qalxan", type: "shield" },
+        { name: "P2-Qalaktika Maqnit", type: "magnet" },
+        { name: "P2-İlahi Şfa", type: "heal" }
+    ],
+    // P2 - Səviyyə 4
+    [
+        { name: "P2-Supernova", type: "jump" },
+        { name: "P2-Zaman Bükmə", type: "speed" },
+        { name: "P2-Absolyut Qalxan", type: "shield" },
+        { name: "P2-Evren Maqnit", type: "magnet" },
+        { name: "P2-Ölməz Yenilənmə", type: "heal" }
+    ]
+];
+
+window.addEventListener('keydown', e => {
+    if (!keys[e.code]) {
+        if (gameRunning && !isPaused) {
+            // P1 özəllikləri: Digit1 - Digit5
+            if (e.code === 'Digit1') activateAbility(players[0], 0);
+            if (e.code === 'Digit2') activateAbility(players[0], 1);
+            if (e.code === 'Digit3') activateAbility(players[0], 2);
+            if (e.code === 'Digit4') activateAbility(players[0], 3);
+            if (e.code === 'Digit5') activateAbility(players[0], 4);
+
+            // P2 özəllikləri: Digit6 - Digit0
+            if (gameMode === 2 && players[1]) {
+                if (e.code === 'Digit6') activateAbility(players[1], 0);
+                if (e.code === 'Digit7') activateAbility(players[1], 1);
+                if (e.code === 'Digit8') activateAbility(players[1], 2);
+                if (e.code === 'Digit9') activateAbility(players[1], 3);
+                if (e.code === 'Digit0') activateAbility(players[1], 4);
+            }
+        }
+    }
+    keys[e.code] = true;
+    if (e.code === 'Escape' && gameRunning) pauseGame();
+});
+
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function setMode(mode) {
+    gameMode = mode;
+    if (mode === 2) document.getElementById('p2-name-input').classList.remove('hidden');
+    else document.getElementById('p2-name-input').classList.add('hidden');
+}
+
+function startPreGame(mode) {
+    setMode(mode);
+    document.getElementById('main-menu').classList.add('hidden');
+    selectingPlayer = 1;
+    p1Ready = false;
+    p2Ready = false;
+    openCharSelectMenu();
+}
+
+function openShopMenu() {
+    document.getElementById('main-menu').classList.add('hidden');
+    document.getElementById('shop-screen').classList.remove('hidden');
+    renderShop();
+}
+function closeShopMenu() {
+    document.getElementById('shop-screen').classList.add('hidden');
+    document.getElementById('main-menu').classList.remove('hidden');
+}
+
+function switchShopTarget(target) {
+    shopTarget = target;
+    document.getElementById('active-chooser-txt').innerText = target === 'p1' ? 'Oyunçu 1' : 'Oyunçu 2';
+    document.getElementById('active-chooser-txt').style.color = target === 'p1' ? '#3498db' : '#e74c3c';
+    
+    document.getElementById('shop-tab-p1').className = target === 'p1' ? 'btn' : 'btn btn-sec';
+    document.getElementById('shop-tab-p2').className = target === 'p2' ? 'btn btn-danger' : 'btn btn-sec';
+    renderShop();
+}
+
+function renderShop() {
+    document.getElementById('shop-coins').innerText = coins;
+    const grid = document.getElementById('shop-grid-container');
+    grid.innerHTML = '';
+
+    shopItems.forEach(item => {
+        let isUnlocked = (shopTarget === 'p1' ? unlockedP1 : unlockedP2).includes(item.id);
+        let isSelected = (shopTarget === 'p1' && currentP1 === item.id) || (shopTarget === 'p2' && currentP2 === item.id);
+
+        const card = document.createElement('div');
+        card.className = `shop-card ${shopTarget === 'p1' && isSelected ? 'selected-p1' : ''} ${shopTarget === 'p2' && isSelected ? 'selected-p2' : ''}`;
+
+        card.innerHTML = `
+            <img src="${item.img}" class="char-img" alt="${item.name}">
+            <div style="font-weight:bold; font-size:0.85rem; margin-bottom: 2px;">${item.name}</div>
+            <small style="color:#aaa; margin-bottom:8px;">${item.price === 0 ? 'Pulsuz' : item.price + ' Coin'}</small>
+            <button class="btn" style="padding: 5px 10px; font-size:0.8rem;" onclick="handleShopClick('${item.id}', ${item.price})">
+                ${isSelected ? "Seçilib" : (isUnlocked ? "Seç" : "Al")}
+            </button>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function handleShopClick(id, price) {
+    let list = shopTarget === 'p1' ? unlockedP1 : unlockedP2;
+    if (list.includes(id)) {
+        if (shopTarget === 'p1') { currentP1 = id; localStorage.setItem('rdd_p1', currentP1); }
+        else { currentP2 = id; localStorage.setItem('rdd_p2', currentP2); }
+    } else {
+        if (coins >= price) {
+            coins -= price;
+            list.push(id);
+            if (shopTarget === 'p1') {
+                unlockedP1 = list; localStorage.setItem('rdd_unlocked_p1', JSON.stringify(unlockedP1));
+                currentP1 = id; localStorage.setItem('rdd_p1', currentP1);
+            } else {
+                unlockedP2 = list; localStorage.setItem('rdd_unlocked_p2', JSON.stringify(unlockedP2));
+                currentP2 = id; localStorage.setItem('rdd_p2', currentP2);
+            }
+            saveStorage();
+        } else {
+            alert('Coin kifayət etmir!');
+        }
+    }
+    renderShop();
+}
+
+function openCharSelectMenu() {
+    document.getElementById('char-select-screen').classList.remove('hidden');
+    renderCharSelect();
+}
+
+function renderCharSelect() {
+    const grid = document.getElementById('char-select-grid');
+    grid.innerHTML = '';
+
+    let activeChar = selectingPlayer === 1 ? currentP1 : currentP2;
+    let unlockedList = selectingPlayer === 1 ? unlockedP1 : unlockedP2;
+    let pName = selectingPlayer === 1 ? (document.getElementById('p1-name-input').value || 'Oyunçu 1') : (document.getElementById('p2-name-input').value || 'Oyunçu 2');
+
+    document.getElementById('select-title').innerText = `${pName} - Xarakter Seçimi`;
+    let isCurrReady = selectingPlayer === 1 ? p1Ready : p2Ready;
+    
+    let readyBtn = document.getElementById('ready-btn');
+    if (isCurrReady) {
+        readyBtn.innerText = "✅ HAZIRSAN (Dəyişmək üçün tıkla)";
+        readyBtn.style.background = "#27ae60";
+    } else {
+        readyBtn.innerText = "⏳ HAZIR OL";
+        readyBtn.style.background = "#f39c12";
+    }
+
+    shopItems.forEach(item => {
+        let isUnlocked = unlockedList.includes(item.id);
+        let isSelected = activeChar === item.id;
+
+        const card = document.createElement('div');
+        card.className = `shop-card ${isSelected ? 'selected-p1' : ''}`;
+        card.innerHTML = `
+            <img src="${item.img}" class="char-img" alt="${item.name}">
+            <div style="font-weight:bold; font-size:0.85rem; margin-bottom: 2px;">${item.name}</div>
+            <button class="btn" style="padding: 5px 10px; font-size:0.8rem; margin-top:8px;" onclick="selectCharForPlayer('${item.id}')">
+                ${isSelected ? "Seçildi" : (isUnlocked ? "Seç" : "Kilidli")}
+            </button>
+        `;
+        grid.appendChild(card);
+    });
+}
+
+function selectCharForPlayer(id) {
+    let unlockedList = selectingPlayer === 1 ? unlockedP1 : unlockedP2;
+    if (!unlockedList.includes(id)) {
+        alert('Bu xarakter kilidlidir! Əvvəlcə mağazadan almalısınız.');
+        return;
+    }
+    if (selectingPlayer === 1) {
+        currentP1 = id; localStorage.setItem('rdd_p1', currentP1);
+    } else {
+        currentP2 = id; localStorage.setItem('rdd_p2', currentP2);
+    }
+    renderCharSelect();
+}
+
+function toggleReady() {
+    if (selectingPlayer === 1) {
+        p1Ready = !p1Ready;
+        if (p1Ready && gameMode === 2) {
+            selectingPlayer = 2;
+            renderCharSelect();
+            return;
+        }
+    } else {
+        p2Ready = !p2Ready;
+    }
+
+    if (gameMode === 1 && p1Ready) {
+        document.getElementById('char-select-screen').classList.add('hidden');
+        startGame();
+    } else if (gameMode === 2 && p1Ready && p2Ready) {
+        document.getElementById('char-select-screen').classList.add('hidden');
+        startGame();
+    } else {
+        renderCharSelect();
+    }
+}
+
+function saveStorage() {
+    localStorage.setItem('rdd_coins', coins);
+    localStorage.setItem('rdd_p1', currentP1);
+    localStorage.setItem('rdd_p2', currentP2);
+}
+
+function pauseGame() { isPaused = true; document.getElementById('pause-screen').classList.remove('hidden'); }
+function resumeGame() { isPaused = false; document.getElementById('pause-screen').classList.add('hidden'); requestAnimationFrame(loop); }
+function quitToMainMenu() {
+    gameRunning = false; isPaused = false; currentLevel = 1;
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('char-select-screen').classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('game-container').style.display = 'none';
+    document.getElementById('main-menu').classList.remove('hidden');
+}
+
+let platforms = [], coinsMap = [], zombies = [], spikes = [], waters = [], portal = {};
+
+function initMap() {
+    const h = canvasP1.height;
+    let gapMultiplier = 1 + (currentLevel * 0.15);
+    let zombieSpeed = 1.2 + (currentLevel * 0.3);
+
+    platforms = [
+        { x: 0, y: h - 90, w: 700, h: 90 },
+        { x: 800 * gapMultiplier, y: h - 150, w: 400, h: 150 },
+        { x: 1350 * gapMultiplier, y: h - 220, w: 350, h: 220 },
+        { x: 1850 * gapMultiplier, y: h - 140, w: 500, h: 140 },
+        { x: 2500 * gapMultiplier, y: h - 190, w: 600, h: 190 }
+    ];
+
+    spikes = [
+        { x: 900 * gapMultiplier, y: h - 170, w: 70, h: 20 },
+        { x: 2000 * gapMultiplier, y: h - 160, w: 90, h: 20 }
+    ];
+
+    waters = [
+        { x: 1100, y: h - 25, w: 120, h: 25 }
+    ];
+
+    zombies = [
+        { x: 450, y: h - 90, w: 30, h: 50, vx: zombieSpeed, minX: 350, maxX: 650, alive: true },
+        { x: 1450 * gapMultiplier, y: h - 220, w: 30, h: 50, vx: zombieSpeed, minX: 1380 * gapMultiplier, maxX: 1600 * gapMultiplier, alive: true }
+    ];
+
+    coinsMap = [
+        { x: 350, y: h - 130, taken: false },
+        { x: 1000 * gapMultiplier, y: h - 190, taken: false },
+        { x: 1600 * gapMultiplier, y: h - 260, taken: false }
+    ];
+
+    portal = { x: 2900 * gapMultiplier, y: h - 240, r: 35 };
+}
+
+function startGame() {
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('game-container').style.display = 'flex';
+
+    if (gameMode === 2) {
+        document.getElementById('view-p2').classList.remove('hidden');
+        document.getElementById('p2-hud').classList.remove('hidden');
+        document.getElementById('p2-abs').classList.remove('hidden');
+    } else {
+        document.getElementById('view-p2').classList.add('hidden');
+        document.getElementById('p2-hud').classList.add('hidden');
+        document.getElementById('p2-abs').classList.add('hidden');
+    }
+
+    resizeCanvases();
+    const p1Name = document.getElementById('p1-name-input').value || 'P1';
+    const p2Name = document.getElementById('p2-name-input').value || 'P2';
+
+    initMap();
+
+    players = [
+        { 
+            id: 1, name: p1Name, x: 100, y: canvasP1.height - 150, r: 22, vx: 0, vy: 0, 
+            speed: 6, jumpPower: -11.5, angle: 0, grounded: false, lives: 3, 
+            charId: currentP1, alive: true, shield: false 
+        }
+    ];
+
+    if (gameMode === 2) {
+        players.push({ 
+            id: 2, name: p2Name, x: 100, y: canvasP2.height - 150, r: 22, vx: 0, vy: 0, 
+            speed: 6, jumpPower: -11.5, angle: 0, grounded: false, lives: 3, 
+            charId: currentP2, alive: true, shield: false 
+        });
+    }
+
+    updateAbilityUI();
+    gameRunning = true; isPaused = false; requestAnimationFrame(loop);
+}
+
+function updateAbilityUI() {
+    let lvlIndex = (currentLevel - 1) % p1LevelAbilities.length;
+    let p1Pool = p1LevelAbilities[lvlIndex];
+    let p2Pool = p2LevelAbilities[lvlIndex];
+    
+    let p1Text = "P1 [1-5]: " + p1Pool.map((a, i) => `${i+1}:${a.name}`).join(" | ");
+    document.getElementById('p1-abs').innerText = p1Text;
+
+    if (gameMode === 2) {
+        let p2Text = "| P2 [6-0]: " + p2Pool.map((a, i) => `${i+6 === 10 ? 0 : i+6}:${a.name}`).join(" | ");
+        document.getElementById('p2-abs').innerText = p2Text;
+    }
+}
+
+function activateAbility(p, index) {
+    if (!p.alive) return;
+    let lvlIndex = (currentLevel - 1) % p1LevelAbilities.length;
+    let pool = (p.id === 1) ? p1LevelAbilities[lvlIndex] : p2LevelAbilities[lvlIndex];
+    let ab = pool[index];
+    if (!ab) return;
+
+    let type = ab.type;
+    if (type === 'jump') {
+        p.vy = p.jumpPower * 1.6;
+    } else if (type === 'speed') {
+        p.vx *= 2.5;
+    } else if (type === 'shield') {
+        p.shield = true;
+    } else if (type === 'magnet') {
+        coinsMap.forEach(c => {
+            if (!c.taken && Math.hypot(p.x - c.x, p.y - c.y) < 400) {
+                c.taken = true; coins += 15; saveStorage();
+            }
+        });
+    } else if (type === 'heal') {
+        if (p.lives < 5) p.lives++;
+    }
+}
+
+function restartGame() {
+    currentLevel = 1;
+    document.getElementById('end-screen').classList.add('hidden');
+    startPreGame(gameMode);
+}
+
+function update() {
+    if (!gameRunning || isPaused) return;
+    animFrame++;
+
+    let p1 = players[0];
+    if (p1 && p1.alive) {
+        if (keys['KeyD']) { if (p1.vx < p1.speed) p1.vx++; }
+        if (keys['KeyA']) { if (p1.vx > -p1.speed) p1.vx--; }
+        if ((keys['KeyW'] || keys['Space']) && p1.grounded) { p1.vy = p1.jumpPower; p1.grounded = false; }
+    }
+
+    if (gameMode === 2 && players[1] && players[1].alive) {
+        let p2 = players[1];
+        if (keys['ArrowRight']) { if (p2.vx < p2.speed) p2.vx++; }
+        if (keys['ArrowLeft']) { if (p2.vx > -p2.speed) p2.vx--; }
+        if (keys['ArrowUp'] && p2.grounded) { p2.vy = p2.jumpPower; p2.grounded = false; }
+    }
+
+    let activePlayers = players.filter(p => p.alive);
+    if (activePlayers.length === 0) { endGame(); return; }
+
+    players.forEach(p => {
+        if (!p.alive) return;
+
+        p.vx *= friction; p.vy += gravity;
+        p.x += p.vx; p.y += p.vy;
+        p.angle += p.vx * 0.05; p.grounded = false;
+
+        let currentCanvasH = p.id === 1 ? canvasP1.height : canvasP2.height;
+
+        platforms.forEach(pl => {
+            if (p.x + p.r > pl.x && p.x - p.r < pl.x + pl.w &&
+                p.y + p.r > pl.y && p.y - p.r < pl.y + pl.h) {
+                if (p.vy > 0 && p.y - p.vy <= pl.y + 12) {
+                    p.y = pl.y - p.r; p.vy = 0; p.grounded = true;
+                }
+            }
+        });
+
+        coinsMap.forEach(c => {
+            if (!c.taken && Math.hypot(p.x - c.x, p.y - c.y) < p.r + 12) {
+                c.taken = true; coins += 15; saveStorage();
+            }
+        });
+
+        zombies.forEach(z => {
+            if (z.alive) {
+                let zTop = z.y - z.h;
+                if (p.x + p.r > z.x - z.w/2 && p.x - p.r < z.x + z.w/2 &&
+                    p.y + p.r > zTop && p.y - p.r < z.y) {
+                    if (p.vy > 0 && p.y < zTop + 20) {
+                        z.alive = false; p.vy = p.jumpPower * 0.75; coins += 15; saveStorage();
+                    } else playerHit(p);
+                }
+            }
+        });
+
+        spikes.forEach(s => {
+            if (p.x + p.r > s.x && p.x - p.r < s.x + s.w && p.y + p.r > s.y) playerHit(p);
+        });
+
+        waters.forEach(w => {
+            if (p.x + p.r > w.x && p.x - p.r < w.x + w.w && p.y + p.r > w.y) {
+                playerHit(p);
+            }
+        });
+
+        if (p.y - p.r > currentCanvasH - 20) {
+            playerHit(p);
+        }
+
+        // Səviyyə atladıqda canlar yenilənir
+        if (Math.hypot(p.x - portal.x, p.y - portal.y) < p.r + portal.r) {
+            currentLevel++; 
+            initMap();
+            players.forEach(pl => { 
+                pl.x = 100; 
+                pl.y = (pl.id === 1 ? canvasP1.height : canvasP2.height) - 150; 
+                pl.vx = 0; pl.vy = 0; 
+                pl.lives = 3; // Canlar yenilənir
+                pl.alive = true;
+            });
+            updateAbilityUI();
+        }
+    });
+
+    zombies.forEach(z => {
+        if (z.alive) {
+            z.x += z.vx;
+            if (z.x > z.maxX || z.x < z.minX) z.vx *= -1;
+        }
+    });
+
+    document.getElementById('coin-txt').innerText = coins;
+    document.getElementById('level-txt').innerText = currentLevel;
+    document.getElementById('p1-lives').innerText = players[0].alive ? "❤️".repeat(players[0].lives) : "💀 Öldü";
+    if (gameMode === 2 && players[1]) {
+        document.getElementById('p2-lives').innerText = players[1].alive ? "❤️".repeat(players[1].lives) : "💀 Öldü";
+    }
+}
+
+function playerHit(p) {
+    if (p.shield) { p.shield = false; return; }
+    let canvasH = p.id === 1 ? canvasP1.height : canvasP2.height;
+    p.lives--;
+    if (p.lives <= 0) p.alive = false;
+    else { p.x = 100; p.y = canvasH - 150; p.vx = 0; p.vy = 0; }
+}
+
+function drawScene(ctx, targetPlayer, canvasWidth, canvasH) {
+    ctx.clearRect(0, 0, canvasWidth, canvasH);
+
+    let theme = levelThemes[(currentLevel - 1) % levelThemes.length];
+    let skyGradient = ctx.createLinearGradient(0, 0, 0, canvasH);
+    skyGradient.addColorStop(0, theme.sky[0]);
+    skyGradient.addColorStop(1, theme.sky[2]);
+    ctx.fillStyle = skyGradient; ctx.fillRect(0, 0, canvasWidth, canvasH);
+
+    ctx.fillStyle = '#fff';
+    stars.forEach(s => {
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+    });
+
+    let cameraX = targetPlayer.x - canvasWidth * 0.3;
+    if (cameraX < 0) cameraX = 0;
+
+    ctx.save(); ctx.translate(-cameraX, 0);
+
+    platforms.forEach(p => {
+        ctx.fillStyle = theme.ground; ctx.fillRect(p.x, p.y, p.w, 15);
+        ctx.fillStyle = '#111'; ctx.fillRect(p.x, p.y + 15, p.w, p.h - 15);
+    });
+
+    spikes.forEach(s => {
+        ctx.fillStyle = '#e74c3c';
+        for (let i = 0; i < s.w; i += 15) {
+            ctx.beginPath(); ctx.moveTo(s.x + i, s.y + s.h);
+            ctx.lineTo(s.x + i + 7.5, s.y); ctx.lineTo(s.x + i + 15, s.y + s.h); ctx.closePath(); ctx.fill();
+        }
+    });
+
+    waters.forEach(w => {
+        ctx.fillStyle = 'rgba(52, 152, 219, 0.7)';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+    });
+
+    coinsMap.forEach(c => {
+        if (!c.taken) { ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, Math.PI * 2); ctx.fill(); }
+    });
+
+    zombies.forEach(z => {
+        if (z.alive) {
+            ctx.save(); ctx.translate(z.x, z.y);
+            ctx.fillStyle = '#27ae60'; ctx.fillRect(-12, -35, 24, 22);
+            ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(0, -42, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    });
+
+    ctx.save(); ctx.translate(portal.x, portal.y); ctx.rotate(animFrame * 0.05);
+    ctx.fillStyle = '#9b59b6'; ctx.beginPath(); ctx.arc(0, 0, portal.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    players.forEach(p => {
+        if (!p.alive) return;
+        ctx.save(); ctx.translate(p.x, p.y);
+        
+        ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+        ctx.fillText(p.name, 0, -32);
+
+        if(p.shield) {
+            ctx.strokeStyle = '#3498db'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(0, 0, p.r + 6, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        ctx.rotate(p.angle);
+
+        let imgObj = loadedImages[p.charId];
+        if (imgObj && imgObj.complete) {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(imgObj, -p.r, -p.r, p.r * 2, p.r * 2);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = p.id === 1 ? '#3498db' : '#e74c3c';
+            ctx.stroke();
+        }
+
+    ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+function draw() {
+    drawScene(ctxP1, players[0], canvasP1.width, canvasP1.height);
+    if (gameMode === 2 && players[1]) {
+        drawScene(ctxP2, players[1], canvasP2.width, canvasP2.height);
+    }
+}
+
+function loop() {
+    if (gameRunning && !isPaused) { update(); draw(); requestAnimationFrame(loop); }
+}
+
+function endGame() {
+    gameRunning = false;
+    document.getElementById('hud').classList.add('hidden');
+    const screen = document.getElementById('end-screen'); screen.classList.remove('hidden');
+    document.getElementById('end-title').innerText = "☠️ MƏĞLUB OLDUNUZ!";
+    document.getElementById('end-desc').innerText = `Çatdığınız Səviyyə: ${currentLevel}`;
+}
+</script>
+</body>
+</html>
